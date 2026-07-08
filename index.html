@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plumb — A line to the floor. A posture coach for the Mac menu bar.</title>
+<meta name="description" content="Plumb is a quiet posture coach that lives in your Mac's menu bar. It reads your alignment through the camera — entirely on your Mac, nothing recorded, nothing sent — and warms gently when you drift. macOS 14+, Apple Silicon. $24.99, once.">
+<meta name="theme-color" content="#F5F1EA">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23F5F1EA'/%3E%3Cline x1='16' y1='5' x2='16' y2='19' stroke='%232A2824' stroke-width='2'/%3E%3Cpath d='M12 19 H20 V22.5 L16 29 L12 22.5 Z' fill='%23B8864A'/%3E%3C/svg%3E">
+<style>
+/* ============================================================
+   PLUMB — marketing site
+   Palette: workshop linen + graphite + brass (visual memo 2026-05-02)
+   Motif: the vertical line
+   ============================================================ */
+:root{
+  --linen:        #F5F1EA;
+  --linen-hi:     #FBF8F2;
+  --linen-deep:   #EDE7DC;
+  --graphite:     #2A2824;
+  --graphite-2:   #4A463F;
+  --soft:         #6B6760;
+  --whisper:      #A8A49B;
+  --hairline:     rgba(42,40,36,.14);
+  --brass:        #B8864A;
+  --brass-ink:    #8A6430;           /* AA-safe brass for small text on linen */
+  --brass-glow:   rgba(184,134,74,.14);
+  --sage:         #7A8B6E;
+  --honey:        #C9A86B;
+  --sienna:       #C97A4A;
+  --terracotta:   #A6533D;
+  --ink-on-dark:  #F2EEE6;
+  --soft-on-dark: #B9B4A9;
+  --hair-on-dark: rgba(242,238,230,.16);
+
+  --font-display: ui-serif, "New York", "Iowan Old Style", "Palatino", Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Menlo", "Cascadia Mono", "Consolas", monospace;
+
+  --ease-settle: cubic-bezier(.22,.9,.28,1);
+  --gutter: clamp(20px, 5vw, 64px);
+  --measure: 62ch;
+}
+*{ margin:0; padding:0; box-sizing:border-box; }
+html{ scroll-behavior:smooth; overflow-x: clip; }
+@media (prefers-reduced-motion: reduce){ html{ scroll-behavior:auto; } }
+section[id], main[id]{ scroll-margin-top: 84px; }
+.skip-link{
+  position:absolute; left:-9999px; top:0;
+  z-index:100;
+  background: var(--graphite); color: var(--linen-hi);
+  padding: 10px 18px;
+  font-family: var(--font-mono); font-size: 13px;
+  text-decoration:none;
+}
+.skip-link:focus{ left: 12px; top: 12px; }
+body{
+  font-family: var(--font-sans);
+  background: var(--linen);
+  color: var(--graphite);
+  line-height: 1.6;
+  font-size: 17px;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+  /* faint paper grain */
+  background-image:
+    radial-gradient(rgba(42,40,36,.028) 1px, transparent 1px);
+  background-size: 5px 5px;
+}
+::selection{ background: var(--brass); color: var(--linen-hi); }
+
+img, svg{ max-width:100%; height:auto; display:block; }
+a{ color: inherit; }
+a:focus-visible, button:focus-visible, summary:focus-visible{
+  outline: 2px solid var(--brass-ink);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* ---------- typographic voice ---------- */
+.eyebrow{
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--brass-ink);
+  display:flex; align-items:center; gap:14px;
+}
+.eyebrow::before{
+  content:"";
+  width: 1.5px; height: 22px;
+  background: var(--brass);
+  display:inline-block;
+  flex: none;
+}
+h1,h2,h3{
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+h1{ font-size: clamp(2.6rem, 7.2vw, 5.4rem); }
+h2{ font-size: clamp(2rem, 4.6vw, 3.4rem); }
+h3{ font-size: clamp(1.25rem, 2.2vw, 1.55rem); line-height:1.25; }
+.lede{
+  font-size: clamp(1.05rem, 1.6vw, 1.25rem);
+  color: var(--graphite-2);
+  max-width: var(--measure);
+  text-wrap: pretty;
+}
+.mono{ font-family: var(--font-mono); }
+
+/* ---------- the gutter plumb line (page-wide motif) ---------- */
+.gutter-line{
+  position: fixed;
+  top:0; bottom:0;
+  left: max(18px, calc((100vw - 1160px)/2 - 46px));
+  width: 1.5px;
+  background: linear-gradient(to bottom, transparent 0, var(--hairline) 60px, var(--hairline) calc(100% - 60px), transparent 100%);
+  pointer-events:none;
+  z-index: 40;
+}
+.gutter-bob{
+  position:absolute;
+  left: 50%;
+  top: 0;
+  width: 9px; height: 13px;
+  margin-left: -4.5px;
+  will-change: transform;
+}
+.gutter-bob svg{ width:100%; height:100%; }
+@media (max-width: 1080px){ .gutter-line{ display:none; } }
+
+/* ---------- layout scaffolding ---------- */
+.wrap{
+  max-width: 1160px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+section{ position: relative; }
+.section-pad{ padding-block: clamp(88px, 12vw, 170px); }
+
+/* ---------- header ---------- */
+header.site{
+  position: sticky; top:0; z-index: 60;
+  background: rgba(245,241,234,.85);
+  background: color-mix(in srgb, var(--linen) 82%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--hairline);
+}
+.nav{
+  display:flex; align-items:center; gap: 28px;
+  height: 62px;
+}
+.brand{
+  display:flex; align-items:center; gap:11px;
+  text-decoration:none;
+  margin-right:auto;
+}
+.brand .wordmark{
+  font-family: var(--font-display);
+  font-style: italic; font-weight: 600;
+  font-size: 1.35rem;
+  letter-spacing: -0.01em;
+}
+.brand-glyph{ width: 13px; height: 26px; flex:none; }
+.nav-links{
+  display:flex; gap: 26px; list-style:none;
+}
+.nav-links a{
+  text-decoration:none;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--soft);
+  padding-block: 6px;
+  border-bottom: 1px solid transparent;
+  transition: color .15s ease, border-color .15s ease;
+}
+.nav-links a:hover{ color: var(--graphite); border-color: var(--brass); }
+@media (max-width: 780px){ .nav-links{ display:none; } }
+
+/* ---------- buttons ---------- */
+.btn{
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  letter-spacing: .06em;
+  border: 1px solid var(--graphite);
+  background: var(--graphite);
+  color: var(--linen-hi);
+  padding: 13px 26px;
+  border-radius: 3px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items:center; gap:10px;
+  transition: background .18s ease, color .18s ease, transform .18s var(--ease-settle);
+}
+.btn:hover{ background: var(--brass-ink); border-color: var(--brass-ink); }
+.btn:active{ transform: translateY(1px); }
+.btn.small{ padding: 9px 18px; font-size: 12.5px; }
+.btn.ghost{
+  background: transparent; color: var(--graphite);
+  border-color: var(--hairline);
+}
+.btn.ghost:hover{ border-color: var(--graphite); background: transparent; color: var(--graphite); }
+.cta-note{
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--brass-ink);
+  border-left: 1.5px solid var(--brass);
+  padding: 6px 0 6px 16px;
+  margin-top: 18px;
+  max-width: 46ch;
+  line-height: 1.55;
+}
+.cta-note[hidden]{ display:none; }
+
+/* ---------- hero ---------- */
+.hero{
+  padding-block: clamp(64px, 9vw, 128px) clamp(72px, 10vw, 140px);
+  display:grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
+  gap: clamp(40px, 6vw, 88px);
+  align-items:center;
+}
+.hero-copy{ display:flex; flex-direction:column; gap: 26px; align-items:flex-start; }
+.hero-copy h1{ max-width: 10ch; }
+.hero-actions{ display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
+.hero-fine{
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: .05em;
+  color: var(--soft);
+}
+/* load choreography: instrument + copy settle in */
+.hero-copy{ animation: rise .85s var(--ease-settle) both; }
+.instrument{ animation: rise .95s var(--ease-settle) .12s both; }
+@keyframes rise{
+  from{ opacity:0; transform: translateY(20px); }
+  to  { opacity:1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce){
+  .hero-copy, .instrument{ animation: none; }
+}
+@media (max-width: 920px){
+  .hero{ grid-template-columns: minmax(0,1fr); }
+}
+
+/* ---------- hero instrument panel ---------- */
+.instrument{
+  background: var(--linen-hi);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  box-shadow: 0 24px 60px -30px rgba(42,40,36,.28);
+  overflow: hidden;
+}
+.mini-menubar{
+  display:flex; align-items:center; justify-content:flex-end;
+  gap: 13px;
+  height: 34px;
+  padding-inline: 14px;
+  background: color-mix(in srgb, var(--linen-deep) 70%, var(--linen-hi));
+  border-bottom: 1px solid var(--hairline);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--graphite-2);
+}
+.mini-menubar .cam-dot{
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #E8853D;
+  flex:none;
+}
+.mini-menubar .sys{ opacity:.65; }
+.scene{ padding: 8px 10px 2px; }
+.scene svg{ width:100%; }
+.scene-caption{
+  display:flex; align-items:baseline; justify-content:space-between;
+  gap: 16px;
+  padding: 10px 22px 16px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: .08em;
+  color: var(--soft);
+}
+.state-word{ position:relative; display:inline-block; min-width: 4ch; height: 1.4em; }
+.state-word span{
+  position:absolute; inset:0;
+  font-weight: 600;
+}
+.state-word .w-good{ color: var(--sage); animation: word-good 12s linear infinite; }
+.state-word .w-fair{ color: #A8813C; opacity:0; animation: word-fair 12s linear infinite; }
+@keyframes word-good{
+  0%,30%{opacity:1} 36%,64%{opacity:0} 72%,100%{opacity:1}
+}
+@keyframes word-fair{
+  0%,30%{opacity:0} 36%,64%{opacity:1} 72%,100%{opacity:0}
+}
+
+/* live glyph (menu bar) — warms & cools on the shared 12s clock */
+.glyph-live .stroke{ stroke: var(--sage); }
+.glyph-live .bob{ fill: var(--sage); }
+.glyph-live .stroke{ animation: glyph-stroke 12s linear infinite; }
+.glyph-live .bob{ animation: glyph-bob 12s linear infinite; }
+@keyframes glyph-stroke{
+  0%,30%{ stroke: var(--sage); }
+  38%,62%{ stroke: var(--honey); }
+  72%,100%{ stroke: var(--sage); }
+}
+@keyframes glyph-bob{
+  0%,30%{ fill: var(--sage); }
+  38%,62%{ fill: var(--honey); }
+  72%,100%{ fill: var(--sage); }
+}
+
+/* pendulum: damped settle, once */
+#pendulum{
+  transform-box: view-box;
+  transform-origin: 118px 42px;
+  animation: settle 5s var(--ease-settle) .3s both;
+}
+@keyframes settle{
+  0%   { transform: rotate(8.5deg); }
+  16%  { transform: rotate(-6deg); }
+  32%  { transform: rotate(4.1deg); }
+  48%  { transform: rotate(-2.5deg); }
+  62%  { transform: rotate(1.4deg); }
+  75%  { transform: rotate(-0.7deg); }
+  86%  { transform: rotate(0.25deg); }
+  100% { transform: rotate(0deg); }
+}
+
+/* silhouette drift + correct — 12s shared clock */
+#slump{
+  transform-box: view-box;
+  transform-origin: 352px 356px;
+  animation: slump 12s ease-in-out infinite;
+}
+#head-drift{
+  transform-box: view-box;
+  transform-origin: 349px 250px;
+  animation: head-drift 12s ease-in-out infinite;
+}
+@keyframes slump{
+  0%,26%  { transform: rotate(0deg); }
+  38%,58% { transform: rotate(4.5deg); }
+  70%     { transform: rotate(-0.8deg); }
+  78%,100%{ transform: rotate(0deg); }
+}
+@keyframes head-drift{
+  0%,26%  { transform: rotate(0deg); }
+  38%,58% { transform: rotate(12.5deg); }
+  70%     { transform: rotate(-1.5deg); }
+  78%,100%{ transform: rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce){
+  #pendulum, #slump, #head-drift,
+  .glyph-live .stroke, .glyph-live .bob,
+  .state-word .w-good, .state-word .w-fair{
+    animation: none !important;
+  }
+  .state-word .w-good{ opacity:1; }
+  .state-word .w-fair{ opacity:0; }
+}
+
+/* ---------- scroll reveals ---------- */
+.reveal{
+  opacity: 0;
+  transform: translateY(26px);
+  transition: opacity .8s var(--ease-settle), transform .8s var(--ease-settle);
+  transition-delay: var(--d, 0s);
+  will-change: transform, opacity;
+}
+.reveal.in{ opacity:1; transform: none; }
+@media (prefers-reduced-motion: reduce){
+  .reveal{ opacity:1; transform:none; transition:none; }
+}
+
+/* ---------- method section ---------- */
+.section-head{
+  display:flex; flex-direction:column; gap: 22px;
+  margin-bottom: clamp(48px, 7vw, 88px);
+  max-width: 760px;
+}
+.steps{
+  display:grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 0;
+  border-top: 1px solid var(--hairline);
+}
+.step{
+  padding: 40px clamp(20px, 3vw, 40px) 48px 0;
+  border-right: 1px solid var(--hairline);
+  padding-left: clamp(20px, 3vw, 40px);
+  display:flex; flex-direction:column; gap: 18px;
+}
+.step:first-child{ padding-left: 0; }
+.step:last-child{ border-right: none; }
+.step .num{
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: .14em;
+  color: var(--brass-ink);
+}
+.step p{ color: var(--soft); font-size: 15.5px; }
+@media (max-width: 860px){
+  .steps{ grid-template-columns: minmax(0,1fr); }
+  .step{ border-right:none; border-bottom: 1px solid var(--hairline); padding-left:0; }
+  .step:last-child{ border-bottom:none; }
+}
+
+/* temperature scale */
+.scale{
+  margin-top: clamp(56px, 8vw, 96px);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--linen-hi);
+  padding: clamp(26px, 4vw, 44px);
+}
+.scale-track{
+  display:grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 6px;
+  margin-block: 26px 14px;
+}
+.scale-seg{ display:flex; flex-direction:column; gap: 12px; min-width:0; }
+.scale-seg .bar{ height: 7px; border-radius: 4px; }
+.scale-seg .label{
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--graphite-2);
+  white-space: nowrap;
+}
+.scale-seg .hex{
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--soft);
+}
+@media (max-width: 560px){
+  .scale-track{ grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px 14px; }
+}
+.s-good .bar{ background: var(--sage); }
+.s-fair .bar{ background: var(--honey); }
+.s-poor .bar{ background: var(--sienna); }
+.s-terr .bar{ background: var(--terracotta); }
+.scale-note{ color: var(--soft); font-size: 15px; max-width: 58ch; }
+
+/* ---------- interface section ---------- */
+.iface{
+  display:grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  gap: clamp(44px, 7vw, 100px);
+  align-items:center;
+}
+@media (max-width: 920px){ .iface{ grid-template-columns: minmax(0,1fr); } }
+.iface-copy{ display:flex; flex-direction:column; gap: 24px; }
+.iface-copy ul{
+  list-style:none;
+  display:flex; flex-direction:column; gap: 14px;
+}
+.iface-copy li{
+  padding-left: 22px;
+  position:relative;
+  color: var(--soft);
+  font-size: 15.5px;
+}
+.iface-copy li::before{
+  content:"";
+  position:absolute; left:0; top: .62em;
+  width: 8px; height: 1.5px;
+  background: var(--brass);
+}
+
+/* the popover mockup */
+.popover-stage{
+  display:flex;
+  justify-content:center;
+  padding: clamp(28px, 4vw, 56px);
+  background:
+    linear-gradient(180deg, var(--linen-deep), color-mix(in srgb, var(--linen-deep) 55%, var(--linen-hi)));
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  position:relative;
+  overflow:hidden;
+}
+.popover-stage::before{ /* faint vertical true-line behind the popover */
+  content:"";
+  position:absolute; top:0; bottom:0; left:50%;
+  width:1px;
+  background: rgba(42,40,36,.07);
+}
+.popover{
+  position:relative;
+  width: min(320px, 100%);
+  background: var(--linen);
+  border: 1px solid rgba(42,40,36,.12);
+  border-radius: 12px;
+  box-shadow:
+    0 1px 2px rgba(42,40,36,.08),
+    0 22px 48px -18px rgba(42,40,36,.35);
+  padding: 26px 24px 20px;
+  font-size: 13px;
+}
+.popover .score{
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 52px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.popover .state-line{
+  display:flex; align-items:center; gap: 8px;
+  margin-top: 8px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.popover .state-dot{
+  width: 7px; height: 7px; border-radius:50%;
+  background: var(--sage);
+}
+.popover hr{
+  border:none;
+  border-top: 1px solid rgba(184,134,74,.24);
+  margin-block: 20px;
+}
+.popover .sec-label{
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: .14em;
+  color: var(--soft);
+  margin-bottom: 8px;
+}
+.popover .row{ color: var(--graphite-2); line-height: 1.75; }
+.popover .stack-bar{
+  display:flex; height: 4px; border-radius: 2px; overflow:hidden;
+  margin-top: 10px;
+  gap: 0;
+}
+.popover .stack-bar i{ display:block; height:100%; }
+.popover .qa{
+  display:flex; flex-wrap:wrap; gap: 4px 14px;
+  font-size: 13px;
+  color: var(--graphite-2);
+}
+.popover .qa .qa-item{
+  padding: 2px 0;
+  transition: color .12s ease;
+}
+.popover .qa .qa-item:hover{ color: var(--brass-ink); }
+.popover .qa .dot{ color: var(--whisper); }
+.popover-caption{
+  text-align:center;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: .08em;
+  color: var(--soft);
+  margin-top: 18px;
+}
+
+/* ---------- privacy (dark panel) ---------- */
+.privacy{
+  background: var(--graphite);
+  color: var(--ink-on-dark);
+  background-image: radial-gradient(rgba(242,238,230,.03) 1px, transparent 1px);
+  background-size: 5px 5px;
+}
+.privacy .eyebrow{ color: var(--honey); }
+.privacy .eyebrow::before{ background: var(--honey); }
+.privacy .lede{ color: var(--soft-on-dark); }
+.privacy-grid{
+  display:grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: clamp(28px, 4vw, 52px);
+  margin-top: clamp(48px, 6vw, 80px);
+}
+@media (max-width: 860px){ .privacy-grid{ grid-template-columns: minmax(0,1fr); } }
+.pledge-card{
+  border: 1px solid var(--hair-on-dark);
+  border-radius: 8px;
+  padding: clamp(24px, 3.5vw, 36px);
+  display:flex; flex-direction:column; gap: 12px;
+}
+.pledge-card h3{ font-size: 1.3rem; }
+.pledge-card p{ color: var(--soft-on-dark); font-size: 15.5px; }
+.data-table{
+  margin-top: clamp(52px, 7vw, 84px);
+  border: 1px solid var(--hair-on-dark);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.data-table .dt-head, .data-table .dt-row{
+  display:grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 16px;
+  padding: 16px clamp(18px, 3vw, 30px);
+  align-items: baseline;
+}
+.data-table .dt-head{
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--honey);
+  border-bottom: 1px solid var(--hair-on-dark);
+}
+.data-table .dt-row{
+  border-bottom: 1px solid var(--hair-on-dark);
+  font-size: 15px;
+}
+.data-table .dt-row:last-child{ border-bottom: none; }
+.data-table .dt-row .k{ color: var(--ink-on-dark); }
+.data-table .dt-row .v{ color: var(--soft-on-dark); }
+.data-table .dt-row .never{
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--honey);
+}
+@media (max-width: 640px){
+  .data-table .dt-head{ display:none; }
+  .data-table .dt-row{
+    grid-template-columns: minmax(0,1fr);
+    gap: 4px;
+  }
+  .data-table .dt-row [data-th]::before{
+    content: attr(data-th) " — ";
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--honey);
+  }
+}
+.privacy-close{
+  margin-top: clamp(44px, 6vw, 72px);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: clamp(1.3rem, 2.6vw, 1.8rem);
+  color: var(--ink-on-dark);
+  max-width: 30ch;
+  line-height: 1.4;
+}
+
+/* ---------- spec sheet ---------- */
+.specs .section-head{ max-width: 700px; }
+.spec-sheet{
+  border: 1px solid var(--graphite);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--linen-hi);
+}
+.spec-title{
+  display:flex; justify-content:space-between; align-items:baseline;
+  gap: 20px;
+  padding: 18px clamp(18px, 3vw, 30px);
+  background: var(--graphite);
+  color: var(--linen-hi);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.spec-title .doc-no{ color: var(--honey); }
+.spec-row{
+  display:grid;
+  grid-template-columns: minmax(150px, 240px) minmax(0,1fr);
+  gap: 20px;
+  padding: 15px clamp(18px, 3vw, 30px);
+  border-bottom: 1px solid var(--hairline);
+  align-items: baseline;
+}
+.spec-row:last-child{ border-bottom: none; }
+.spec-row dt{
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--brass-ink);
+}
+.spec-row dd{ font-size: 15.5px; color: var(--graphite-2); }
+.spec-row dd .dim{ color: var(--soft); }
+.spec-row{ transition: background .18s ease; }
+.spec-row:hover{ background: var(--brass-glow); }
+@media (max-width: 560px){
+  .spec-row{ grid-template-columns: minmax(0,1fr); gap: 5px; }
+}
+
+/* ---------- price ---------- */
+.price-block{
+  display:grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  gap: clamp(40px, 6vw, 90px);
+  align-items:center;
+}
+@media (max-width: 860px){ .price-block{ grid-template-columns: minmax(0,1fr); } }
+.price-figure{
+  border-left: 1.5px solid var(--brass);
+  padding-left: clamp(24px, 4vw, 44px);
+}
+.price-figure .amount{
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(4rem, 9vw, 7rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.price-figure .once{
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--brass-ink);
+  margin-top: 14px;
+}
+.price-copy{ display:flex; flex-direction:column; gap: 22px; align-items:flex-start; }
+.price-copy p{ color: var(--soft); max-width: 46ch; }
+
+/* ---------- footer ---------- */
+footer.site{
+  border-top: 1px solid var(--hairline);
+  padding-block: 52px 64px;
+}
+.foot{
+  display:flex; flex-wrap:wrap; gap: 26px;
+  align-items:flex-end;
+  justify-content:space-between;
+}
+.foot .brand{ margin:0; }
+.foot-fine{
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: .05em;
+  color: var(--soft);
+  text-align:right;
+  line-height: 2;
+}
+@media (max-width: 640px){ .foot-fine{ text-align:left; } }
+</style>
+</head>
+<body>
+
+<!-- page-wide plumb line in the left gutter; bob tracks scroll -->
+<div class="gutter-line" aria-hidden="true">
+  <div class="gutter-bob" id="gutterBob">
+    <svg viewBox="0 0 9 13" fill="none"><path d="M1 1 H8 V4.5 L4.5 12 L1 4.5 Z" fill="#B8864A"/></svg>
+  </div>
+</div>
+
+<a class="skip-link" href="#top">Skip to content</a>
+
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="#top" aria-label="Plumb — home">
+      <svg class="brand-glyph" viewBox="0 0 13 26" aria-hidden="true">
+        <line x1="6.5" y1="1" x2="6.5" y2="16" stroke="#2A2824" stroke-width="1.6"/>
+        <path d="M3.5 16 H9.5 V19 L6.5 25 L3.5 19 Z" fill="#B8864A"/>
+      </svg>
+      <span class="wordmark">Plumb</span>
+    </a>
+    <nav aria-label="Primary">
+      <ul class="nav-links">
+        <li><a href="#method">Method</a></li>
+        <li><a href="#interface">Interface</a></li>
+        <li><a href="#privacy">Privacy</a></li>
+        <li><a href="#specs">Specs</a></li>
+        <li><a href="#price">Price</a></li>
+      </ul>
+    </nav>
+    <button class="btn small" data-cta aria-expanded="false" aria-controls="ctaNoteHero">Get early access</button>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============ HERO ============ -->
+  <section class="wrap hero" aria-labelledby="hero-h">
+    <div class="hero-copy">
+      <p class="eyebrow">A posture coach for the Mac menu bar</p>
+      <h1 id="hero-h">A line to the floor.</h1>
+      <p class="lede">Plumb hangs a plumb line in your menu bar. It reads your alignment through the camera — entirely on your Mac, nothing recorded, nothing sent — and warms, quietly, when you drift out of true.</p>
+      <div class="hero-actions">
+        <button class="btn" data-cta aria-expanded="false" aria-controls="ctaNoteHero">Get early access</button>
+        <a class="btn ghost" href="#privacy">Read the privacy pledge</a>
+      </div>
+      <p class="cta-note" id="ctaNoteHero" hidden>First release is coming soon. There's no signup form yet — we don't collect emails before we have something to send you. Check back shortly.</p>
+      <p class="hero-fine">macOS 14+ · Apple Silicon · $24.99, once</p>
+    </div>
+
+    <div class="instrument" role="img" aria-label="Animation: a plumb bob settles to vertical while a seated figure drifts out of alignment and corrects; the menu bar glyph warms and cools in sync.">
+      <div class="mini-menubar" aria-hidden="true">
+        <span class="sys">
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="none"><path d="M1.5 4.2 A8.5 8.5 0 0 1 13.5 4.2 M3.8 6.6 A5.3 5.3 0 0 1 11.2 6.6 M6 8.9 A2.2 2.2 0 0 1 9 8.9" stroke="#4A463F" stroke-width="1.3" stroke-linecap="round"/><circle cx="7.5" cy="10" r="1" fill="#4A463F"/></svg>
+        </span>
+        <span class="cam-dot" title="camera in use indicator"></span>
+        <svg class="glyph-live" width="11" height="22" viewBox="0 0 11 22" aria-hidden="true">
+          <line class="stroke" x1="5.5" y1="1" x2="5.5" y2="13" stroke-width="1.5"/>
+          <path class="bob" d="M3 13 H8 V15.5 L5.5 21 L3 15.5 Z"/>
+        </svg>
+        <span class="sys">Tue 9:41</span>
+      </div>
+      <div class="scene">
+        <svg viewBox="0 0 640 470" aria-hidden="true">
+          <defs>
+            <linearGradient id="brassGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#C99A5C"/>
+              <stop offset=".55" stop-color="#B8864A"/>
+              <stop offset="1" stop-color="#966C35"/>
+            </linearGradient>
+          </defs>
+
+          <!-- true vertical references -->
+          <line x1="118" y1="30" x2="118" y2="440" stroke="#A8A49B" stroke-width="1" stroke-dasharray="1 7" opacity=".55"/>
+          <line x1="352" y1="150" x2="352" y2="440" stroke="#A8A49B" stroke-width="1" stroke-dasharray="1 7" opacity=".45"/>
+
+          <!-- floor -->
+          <line x1="40" y1="440" x2="600" y2="440" stroke="#2A2824" stroke-width="1.5" opacity=".8"/>
+
+          <!-- mounting bracket -->
+          <line x1="70" y1="42" x2="166" y2="42" stroke="#2A2824" stroke-width="2"/>
+          <line x1="80" y1="42" x2="70" y2="30" stroke="#2A2824" stroke-width="1.2" opacity=".5"/>
+          <line x1="104" y1="42" x2="94" y2="30" stroke="#2A2824" stroke-width="1.2" opacity=".5"/>
+          <line x1="128" y1="42" x2="118" y2="30" stroke="#2A2824" stroke-width="1.2" opacity=".5"/>
+          <line x1="152" y1="42" x2="142" y2="30" stroke="#2A2824" stroke-width="1.2" opacity=".5"/>
+
+          <!-- pendulum: string + bob, settles to true -->
+          <g id="pendulum">
+            <line x1="118" y1="42" x2="118" y2="330" stroke="#6B6760" stroke-width="1.5"/>
+            <rect x="110" y="326" width="16" height="12" rx="2" fill="url(#brassGrad)"/>
+            <path d="M108 338 H128 L118 376 Z" fill="url(#brassGrad)"/>
+            <circle cx="118" cy="42" r="3" fill="#2A2824"/>
+          </g>
+
+          <!-- desk -->
+          <line x1="430" y1="308" x2="590" y2="308" stroke="#2A2824" stroke-width="2.5"/>
+          <line x1="444" y1="308" x2="444" y2="440" stroke="#2A2824" stroke-width="1.5"/>
+          <line x1="578" y1="308" x2="578" y2="440" stroke="#2A2824" stroke-width="1.5"/>
+          <!-- laptop -->
+          <line x1="470" y1="306" x2="540" y2="306" stroke="#4A463F" stroke-width="3"/>
+          <line x1="536" y1="306" x2="548" y2="252" stroke="#4A463F" stroke-width="3"/>
+
+          <!-- stool -->
+          <line x1="312" y1="358" x2="392" y2="358" stroke="#2A2824" stroke-width="2.5"/>
+          <line x1="322" y1="358" x2="316" y2="440" stroke="#2A2824" stroke-width="1.5"/>
+          <line x1="382" y1="358" x2="388" y2="440" stroke="#2A2824" stroke-width="1.5"/>
+
+          <!-- figure: slump rotates torso about hips; head-drift adds head-forward -->
+          <g id="slump">
+            <!-- torso -->
+            <path d="M352 356 C346 320 344 285 349 252" fill="none" stroke="#2A2824" stroke-width="10" stroke-linecap="round"/>
+            <g id="head-drift">
+              <!-- neck -->
+              <path d="M349 252 C350 240 352 232 355 224" fill="none" stroke="#2A2824" stroke-width="8" stroke-linecap="round"/>
+              <!-- head -->
+              <circle cx="359" cy="201" r="23" fill="#2A2824"/>
+              <!-- ear alignment tick -->
+              <circle cx="352" cy="204" r="2.5" fill="#F5F1EA" opacity=".9"/>
+            </g>
+            <!-- arm to desk -->
+            <path d="M350 262 C382 278 414 292 452 300" fill="none" stroke="#2A2824" stroke-width="8" stroke-linecap="round"/>
+          </g>
+          <!-- legs (static) -->
+          <path d="M352 352 C382 350 412 350 428 354 L430 440" fill="none" stroke="#2A2824" stroke-width="9" stroke-linecap="round"/>
+
+          <!-- shoulder alignment tick -->
+          <circle cx="349" cy="252" r="2.5" fill="#B8864A"/>
+        </svg>
+      </div>
+      <div class="scene-caption" aria-hidden="true">
+        <span>fig. 1 — gravity, observed</span>
+        <span>state:&nbsp;<span class="state-word"><span class="w-good">good</span><span class="w-fair">fair</span></span></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ METHOD ============ -->
+  <section id="method" class="section-pad" aria-labelledby="method-h">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">The method</p>
+        <h2 id="method-h">Find true. Read the drift. Hold the tone.</h2>
+        <p class="lede">The plumb line is the oldest alignment tool in the world — a weight, a string, and gravity. Plumb is the same idea, rendered in software.</p>
+      </div>
+
+      <div class="steps">
+        <article class="step reveal" style="--d:.05s">
+          <span class="num">01 / BASELINE</span>
+          <h3>Ninety seconds of watching, zero setup</h3>
+          <p>When Plumb starts, it simply observes. In about ninety seconds it learns your neutral — where your head sits, where your shoulders rest — and hangs its line from there. No setup screens, no wizard. Want sharper accuracy? Sit tall and recalibrate with one click, any time.</p>
+        </article>
+        <article class="step reveal" style="--d:.15s">
+          <span class="num">02 / SIGNAL</span>
+          <h3>Three drifts, one score</h3>
+          <p>Apple's Vision framework reads the joints that matter for desk posture — ears, eyes, nose, neck, shoulders — on your Mac's own silicon. Three signals emerge: forward head, rounded shoulders, asymmetric tilt. Together they become a single PostureScore.</p>
+        </article>
+        <article class="step reveal" style="--d:.25s">
+          <span class="num">03 / RESTRAINT</span>
+          <h3>It never nags a passing slouch</h3>
+          <p>Five seconds of smoothing and a three-second debounce mean reaching for your coffee doesn't register. Plumb responds to how you sit, not how you move. When you drift and stay drifted, the glyph warms. That is the whole alarm.</p>
+        </article>
+      </div>
+
+      <div class="scale reveal">
+        <p class="eyebrow">Four states, one family of color</p>
+        <div class="scale-track" role="img" aria-label="Plumb's four posture states as a color scale: Good is pale sage, Fair is warm honey, Poor is burnt sienna, Terrible is dusty terracotta.">
+          <div class="scale-seg s-good"><span class="bar"></span><span class="label">Good</span><span class="hex">#7A8B6E</span></div>
+          <div class="scale-seg s-fair"><span class="bar"></span><span class="label">Fair</span><span class="hex">#C9A86B</span></div>
+          <div class="scale-seg s-poor"><span class="bar"></span><span class="label">Poor</span><span class="hex">#C97A4A</span></div>
+          <div class="scale-seg s-terr"><span class="bar"></span><span class="label">Terrible</span><span class="hex">#A6533D</span></div>
+        </div>
+        <p class="scale-note">No traffic lights. The glyph moves along a single warm axis — from sage to terracotta, like brass tarnishing — so a glance at the menu bar reads as temperature, not alarm.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ INTERFACE ============ -->
+  <section id="interface" class="section-pad" aria-labelledby="iface-h" style="background: var(--linen-hi); border-block: 1px solid var(--hairline);">
+    <div class="wrap iface">
+      <div class="iface-copy reveal">
+        <p class="eyebrow">The interface</p>
+        <h2 id="iface-h">One glyph. One popover. Nothing else.</h2>
+        <p class="lede">Plumb has no Dock icon, no window, no app to be in. It is a mark in your menu bar and a small drawer beneath it — open once a day, or never.</p>
+        <ul>
+          <li>The glyph is the indicator — color is the only signal. No badges, no numbers, no bouncing.</li>
+          <li>Notifications are whispers: one line, no sound, at most one per five minutes, never during Focus.</li>
+          <li>The streak is a calm fact, not a fire emoji. Nothing to lose, nothing to defend.</li>
+          <li>Pause is one click away, always — and the camera light goes dark with it.</li>
+        </ul>
+      </div>
+      <div class="reveal" style="--d:.12s">
+        <div class="popover-stage">
+          <div class="popover" role="img" aria-label="Plumb's menu bar popover: a large score of 92, state Good, today's summary of 4 hours 12 minutes tracked with 78 percent in Good or above, a 12-day streak, and quick actions: Pause, Focus, Settings, Quit.">
+            <div class="score">92</div>
+            <div class="state-line"><span class="state-dot"></span>Good</div>
+            <hr>
+            <div class="sec-label">TODAY</div>
+            <div class="row">4h 12m tracked<br>78% in Good or above</div>
+            <div class="stack-bar" aria-hidden="true">
+              <i style="width:62%; background:var(--sage)"></i>
+              <i style="width:22%; background:var(--honey)"></i>
+              <i style="width:11%; background:var(--sienna)"></i>
+              <i style="width:5%;  background:var(--terracotta)"></i>
+            </div>
+            <div class="sec-label" style="margin-top:20px">STREAK</div>
+            <div class="row">12 days at 70%+</div>
+            <hr>
+            <div class="qa" aria-hidden="true">
+              <span class="qa-item">Pause</span><span class="dot">·</span>
+              <span class="qa-item">Focus</span><span class="dot">·</span>
+              <span class="qa-item">Settings</span><span class="dot">·</span>
+              <span class="qa-item">Quit</span>
+            </div>
+          </div>
+        </div>
+        <p class="popover-caption">the whole app, actual size</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PRIVACY ============ -->
+  <section id="privacy" class="privacy section-pad" aria-labelledby="privacy-h">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">The pledge</p>
+        <h2 id="privacy-h">Privacy isn't a policy here. It's the architecture.</h2>
+        <p class="lede">A camera app earns trust by construction, not by promise. Plumb's answer is structural: there is nothing to send, and nowhere to send it.</p>
+      </div>
+
+      <div class="privacy-grid">
+        <div class="pledge-card reveal" style="--d:.05s">
+          <h3>Everything happens on your Mac</h3>
+          <p>Frames are read by Apple's Vision framework on your Mac's own silicon and discarded in place. No video is ever recorded — not to disk, not to memory beyond the seconds it takes to read a pose.</p>
+        </div>
+        <div class="pledge-card reveal" style="--d:.12s">
+          <h3>Nothing leaves. Ever.</h3>
+          <p>No account. No cloud. No analytics. No network connection required at all. Your posture history lives in a local file on your Mac, readable by you and no one else.</p>
+        </div>
+        <div class="pledge-card reveal" style="--d:.19s">
+          <h3>It steps aside for the camera</h3>
+          <p>When FaceTime, Zoom, or any other app needs the camera, Plumb pauses automatically and waits its turn. When you walk away from the desk, it pauses too. No fighting, no surprises.</p>
+        </div>
+        <div class="pledge-card reveal" style="--d:.26s">
+          <h3>The camera light is the point</h3>
+          <p>macOS shows an indicator whenever the camera is live — and Plumb wants you watching it. You can always see when Plumb is looking, and when it isn't. One click on Pause, and the light goes dark.</p>
+        </div>
+      </div>
+
+      <div class="data-table reveal" role="table" aria-label="What Plumb does with data">
+        <div class="dt-head" role="row">
+          <span role="columnheader">Data</span>
+          <span role="columnheader">Stored</span>
+          <span role="columnheader">Leaves your Mac</span>
+        </div>
+        <div class="dt-row" role="row">
+          <span class="k" role="cell">Camera frames</span>
+          <span class="v" role="cell" data-th="Stored">Never</span>
+          <span class="never" role="cell" data-th="Leaves your Mac">NEVER</span>
+        </div>
+        <div class="dt-row" role="row">
+          <span class="k" role="cell">Pose coordinates</span>
+          <span class="v" role="cell" data-th="Stored">In memory for seconds, then gone</span>
+          <span class="never" role="cell" data-th="Leaves your Mac">NEVER</span>
+        </div>
+        <div class="dt-row" role="row">
+          <span class="k" role="cell">PostureScore history</span>
+          <span class="v" role="cell" data-th="Stored">A local file, on your Mac</span>
+          <span class="never" role="cell" data-th="Leaves your Mac">NEVER</span>
+        </div>
+        <div class="dt-row" role="row">
+          <span class="k" role="cell">Usage analytics</span>
+          <span class="v" role="cell" data-th="Stored">None collected</span>
+          <span class="never" role="cell" data-th="Leaves your Mac">NEVER</span>
+        </div>
+      </div>
+
+      <p class="privacy-close reveal">“You can see when it's looking — and when it's not.”</p>
+    </div>
+  </section>
+
+  <!-- ============ SPECS ============ -->
+  <section id="specs" class="specs section-pad" aria-labelledby="specs-h">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">Specifications</p>
+        <h2 id="specs-h">The datasheet</h2>
+        <p class="lede">A fine tool states what it does plainly. Here is Plumb, measured.</p>
+      </div>
+
+      <div class="spec-sheet reveal">
+        <div class="spec-title">
+          <span>Plumb — posture instrument for macOS</span>
+          <span class="doc-no">SHT-01</span>
+        </div>
+        <dl>
+          <div class="spec-row"><dt>Form</dt><dd>Menu bar item. No Dock icon, no window chrome.</dd></div>
+          <div class="spec-row"><dt>Requires</dt><dd>macOS 14 Sonoma or later · Apple Silicon</dd></div>
+          <div class="spec-row"><dt>Detection</dt><dd>Apple Vision framework, entirely on-device</dd></div>
+          <div class="spec-row"><dt>Signals</dt><dd>Forward head · rounded shoulders · asymmetric tilt <span class="dim">→ one PostureScore</span></dd></div>
+          <div class="spec-row"><dt>Calibration</dt><dd>Automatic baseline in ~90 seconds · optional one-click recalibrate</dd></div>
+          <div class="spec-row"><dt>Response</dt><dd>5-second smoothing · 3-second state debounce <span class="dim">(momentary slouches never register)</span></dd></div>
+          <div class="spec-row"><dt>Courtesy</dt><dd>Auto-pauses when another app uses the camera, or when you step away</dd></div>
+          <div class="spec-row"><dt>Network</dt><dd>None required. No account, no cloud, no analytics.</dd></div>
+          <div class="spec-row"><dt>Distribution</dt><dd>Direct download · notarized DMG <span class="dim">(not the Mac App Store)</span></dd></div>
+          <div class="spec-row"><dt>Price</dt><dd>$24.99, one time. No subscription.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PRICE ============ -->
+  <section id="price" class="section-pad" aria-labelledby="price-h" style="background: var(--linen-hi); border-top: 1px solid var(--hairline);">
+    <div class="wrap price-block">
+      <div class="price-figure reveal">
+        <div class="amount">$24.99</div>
+        <div class="once">Once. That's the whole model.</div>
+      </div>
+      <div class="price-copy reveal" style="--d:.1s">
+        <h2 id="price-h">Buy it the way you'd buy a level.</h2>
+        <p>No subscription, no account, no tier that holds the good parts hostage. Plumb is a tool: you pay for it once, it's yours, and it works with the network cable unplugged.</p>
+        <button class="btn" data-cta aria-expanded="false" aria-controls="ctaNotePrice">Get early access</button>
+        <p class="cta-note" id="ctaNotePrice" hidden>First release is coming soon. There's no signup form yet — we don't collect emails before we have something to send you. Check back shortly.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site">
+  <div class="wrap foot">
+    <a class="brand" href="#top" aria-label="Plumb — back to top">
+      <svg class="brand-glyph" viewBox="0 0 13 26" aria-hidden="true">
+        <line x1="6.5" y1="1" x2="6.5" y2="16" stroke="#2A2824" stroke-width="1.6"/>
+        <path d="M3.5 16 H9.5 V19 L6.5 25 L3.5 19 Z" fill="#B8864A"/>
+      </svg>
+      <span class="wordmark">Plumb</span>
+    </a>
+    <p class="foot-fine">
+      Held by gravity.<br>
+      Made for macOS 14+ on Apple Silicon · Not yet released
+    </p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---- honest early-access CTA ---- */
+  document.querySelectorAll("[data-cta]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var note = document.getElementById(btn.getAttribute("aria-controls")) ||
+                 document.getElementById("ctaNoteHero");
+      var open = !note.hidden;
+      note.hidden = open;
+      btn.setAttribute("aria-expanded", String(!open));
+      if(!open){ note.scrollIntoView({block:"nearest", behavior: reduceMotion ? "auto" : "smooth"}); }
+    });
+  });
+
+  /* ---- scroll reveals ---- */
+  var revealEls = document.querySelectorAll(".reveal");
+  if(reduceMotion || !("IntersectionObserver" in window)){
+    revealEls.forEach(function(el){ el.classList.add("in"); });
+  } else {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); }
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+    revealEls.forEach(function(el){ io.observe(el); });
+  }
+
+  /* ---- gutter bob tracks scroll (transform only, rAF-throttled) ---- */
+  var bob = document.getElementById("gutterBob");
+  if(bob && !reduceMotion){
+    var ticking = false;
+    var update = function(){
+      ticking = false;
+      var doc = document.documentElement;
+      var max = doc.scrollHeight - window.innerHeight;
+      var p = max > 0 ? (window.scrollY / max) : 0;
+      var travel = window.innerHeight - 140;
+      bob.style.transform = "translateY(" + (60 + p * travel) + "px)";
+    };
+    window.addEventListener("scroll", function(){
+      if(!ticking){ ticking = true; requestAnimationFrame(update); }
+    }, { passive:true });
+    window.addEventListener("resize", update);
+    update();
+  } else if (bob){
+    bob.style.transform = "translateY(60px)";
+  }
+})();
+</script>
+</body>
+</html>
